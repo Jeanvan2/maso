@@ -41,8 +41,8 @@ npm run dev          # http://localhost:5173
 ## Accès administrateur
 
 - URL : `/admin`
-- Identifiant par défaut : `admin` (ou `ADMIN_USERNAME`)
-- Mot de passe : défini par la variable d'environnement `ADMIN_PASSWORD` (Settings → Environment variables). En son absence, un mot de passe aléatoire est généré au premier démarrage et affiché une seule fois dans les journaux du serveur (aucun mot de passe par défaut codé en dur). Il peut ensuite être changé dans **Admin → Paramètres**.
+- **Aucun compte n'est créé automatiquement** : lors de la première visite, le propriétaire crée lui-même son compte (identifiant et mot de passe de son choix, 8 caractères minimum). La création n'est possible qu'une seule fois ; ensuite `/admin` demande la connexion.
+- Le mot de passe peut être changé à tout moment dans **Admin → Paramètres**.
 
 Le mot de passe est stocké haché (scrypt + sel). La session admin utilise un cookie `HttpOnly` signé (HMAC).
 
@@ -52,8 +52,6 @@ Le mot de passe est stocké haché (scrypt + sel). La session admin utilise un c
 | --- | --- | --- |
 | `PORT` | Port d'écoute HTTP | `3000` |
 | `DATA_DIR` | Répertoire de stockage persistant | `./data` |
-| `ADMIN_USERNAME` | Identifiant admin initial | `admin` |
-| `ADMIN_PASSWORD` | Mot de passe admin initial (sinon aléatoire au 1er démarrage) | — |
 
 ## Tests
 

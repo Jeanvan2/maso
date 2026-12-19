@@ -80,6 +80,56 @@ const minimalPdf = Buffer.from(
     'trailer << /Root 1 0 R >>\n%%EOF\n'
 );
 
+test('compte admin : aucun compte par défaut, création unique par le propriétaire puis connexion', async () => {
+  const ctx = await startApp();
+  try {
+    // Aucun compte n'existe au départ
+    const before = await ctx.req('GET', '/api/admin/setup-status');
+    assert.equal(before.status, 200);
+    assert.equal(before.data.setupRequired, true);
+    const noAccountLogin = await ctx.req('POST', '/api/admin/login', {
+      body: { username: 'admin', password: 'TestPass123!' },
+    });
+    assert.equal(noAccountLogin.status, 401);
+    const noAccountSession = await ctx.req('GET', '/api/admin/session');
+    assert.equal(noAccountSession.status, 401);
+
+    // Validations
+    const shortName = await ctx.req('POST', '/api/admin/setup', { body: { username: 'ab', password: 'TestPass123!' } });
+    assert.equal(shortName.status, 400);
+    const badName = await ctx.req('POST', '/api/admin/setup', { body: { username: 'ad min!', password: 'TestPass123!' } });
+    assert.equal(badName.status, 400);
+    const shortPass = await ctx.req('POST', '/api/admin/setup', { body: { username: 'admin', password: 'court' } });
+    assert.equal(shortPass.status, 400);
+    assert.equal((await ctx.req('GET', '/api/admin/setup-status')).data.setupRequired, true);
+
+    // Création par le propriétaire avec ses propres identifiant et mot de passe
+    const created = await ctx.req('POST', '/api/admin/setup', {
+      body: { username: 'rakoto.admin', password: 'MonMotDePasse2026!' },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.username, 'rakoto.admin');
+
+    // Une seule création possible
+    const again = await ctx.req('POST', '/api/admin/setup', { body: { username: 'autre', password: 'AutrePass123!' } });
+    assert.equal(again.status, 409);
+    const after = await ctx.req('GET', '/api/admin/setup-status');
+    assert.equal(after.data.setupRequired, false);
+
+    // Connexion avec le compte choisi
+    const login = await ctx.req('POST', '/api/admin/login', {
+      body: { username: 'rakoto.admin', password: 'MonMotDePasse2026!' },
+    });
+    assert.equal(login.status, 200);
+    const cookie = login.res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const session = await ctx.req('GET', '/api/admin/session', { headers: { Cookie: cookie } });
+    assert.equal(session.status, 200);
+    assert.equal(session.data.username, 'rakoto.admin');
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('santé, configuration et identité MASOANDRO PDF', async () => {
   const ctx = await startApp();
   try {
