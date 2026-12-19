@@ -5,9 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../server/app.js';
 
+const TEST_SETUP_KEY = 'code-test-proprietaire-2026';
+
 /* Démarre une instance isolée (données temporaires) et retourne des helpers HTTP. */
 async function startApp() {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'masoandro-test-'));
+  const previousSetupKey = process.env.ADMIN_SETUP_KEY;
+  process.env.ADMIN_SETUP_KEY = TEST_SETUP_KEY;
   const { app } = createApp({ dataDir, distDir: null });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '0.0.0.0', () => resolve(s));
@@ -31,7 +35,7 @@ async function startApp() {
 
   // Création du compte admin par le propriétaire (comme depuis /admin), puis connexion
   const setupAdmin = async (username = 'admin', password = 'TestPass123!') => {
-    const r = await req('POST', '/api/admin/setup', { body: { username, password } });
+    const r = await req('POST', '/api/admin/setup', { body: { username, password, setupKey: TEST_SETUP_KEY } });
     assert.equal(r.status, 201);
     return r;
   };
@@ -49,6 +53,8 @@ async function startApp() {
 
   const close = async () => {
     await new Promise((resolve) => server.close(resolve));
+    if (previousSetupKey === undefined) delete process.env.ADMIN_SETUP_KEY;
+    else process.env.ADMIN_SETUP_KEY = previousSetupKey;
     fs.rmSync(dataDir, { recursive: true, force: true });
   };
 
@@ -94,18 +100,45 @@ test('compte admin : aucun compte par défaut, création unique par le propriét
     const noAccountSession = await ctx.req('GET', '/api/admin/session');
     assert.equal(noAccountSession.status, 401);
 
+    // Sans ADMIN_SETUP_KEY configurée côté serveur, la création est verrouillée
+    delete process.env.ADMIN_SETUP_KEY;
+    const lockedStatus = await ctx.req('GET', '/api/admin/setup-status');
+    assert.equal(lockedStatus.data.setupRequired, true);
+    assert.equal(lockedStatus.data.setupLocked, true);
+    const locked = await ctx.req('POST', '/api/admin/setup', {
+      body: { username: 'admin', password: 'TestPass123!', setupKey: TEST_SETUP_KEY },
+    });
+    assert.equal(locked.status, 503);
+    process.env.ADMIN_SETUP_KEY = TEST_SETUP_KEY;
+    assert.equal((await ctx.req('GET', '/api/admin/setup-status')).data.setupLocked, false);
+
+    // Code de configuration obligatoire : sans code ou avec un mauvais code, refus
+    const noKey = await ctx.req('POST', '/api/admin/setup', { body: { username: 'admin', password: 'TestPass123!' } });
+    assert.equal(noKey.status, 403);
+    const wrongKey = await ctx.req('POST', '/api/admin/setup', {
+      body: { username: 'admin', password: 'TestPass123!', setupKey: 'mauvais-code' },
+    });
+    assert.equal(wrongKey.status, 403);
+    assert.equal((await ctx.req('GET', '/api/admin/setup-status')).data.setupRequired, true);
+
     // Validations
-    const shortName = await ctx.req('POST', '/api/admin/setup', { body: { username: 'ab', password: 'TestPass123!' } });
+    const shortName = await ctx.req('POST', '/api/admin/setup', {
+      body: { username: 'ab', password: 'TestPass123!', setupKey: TEST_SETUP_KEY },
+    });
     assert.equal(shortName.status, 400);
-    const badName = await ctx.req('POST', '/api/admin/setup', { body: { username: 'ad min!', password: 'TestPass123!' } });
+    const badName = await ctx.req('POST', '/api/admin/setup', {
+      body: { username: 'ad min!', password: 'TestPass123!', setupKey: TEST_SETUP_KEY },
+    });
     assert.equal(badName.status, 400);
-    const shortPass = await ctx.req('POST', '/api/admin/setup', { body: { username: 'admin', password: 'court' } });
+    const shortPass = await ctx.req('POST', '/api/admin/setup', {
+      body: { username: 'admin', password: 'court', setupKey: TEST_SETUP_KEY },
+    });
     assert.equal(shortPass.status, 400);
     assert.equal((await ctx.req('GET', '/api/admin/setup-status')).data.setupRequired, true);
 
     // Création par le propriétaire avec ses propres identifiant et mot de passe
     const created = await ctx.req('POST', '/api/admin/setup', {
-      body: { username: 'rakoto.admin', password: 'MonMotDePasse2026!' },
+      body: { username: 'rakoto.admin', password: 'MonMotDePasse2026!', setupKey: TEST_SETUP_KEY },
     });
     assert.equal(created.status, 201);
     assert.equal(created.data.username, 'rakoto.admin');

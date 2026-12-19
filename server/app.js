@@ -29,6 +29,16 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(candidate, expected);
 }
 
+/* Compare deux codes secrets sans révéler lequel des deux diffère. */
+function secretMatches(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+/* Code de configuration connu du seul propriétaire (réglages AppJet). */
+const ownerSetupKey = () => String(process.env.ADMIN_SETUP_KEY || '').trim();
+
 function parseCookies(header) {
   const out = {};
   if (!header) return out;
@@ -74,7 +84,9 @@ export function createApp({ dataDir, distDir }) {
     db.settings.sessionSecret = crypto.randomBytes(32).toString('hex');
   }
   // Le compte administrateur n'est jamais créé automatiquement : c'est le
-  // propriétaire qui choisit son identifiant et son mot de passe via /admin.
+  // propriétaire qui choisit son identifiant et son mot de passe via le
+  // chemin discret de l'administration. La première création est verrouillée
+  // par ADMIN_SETUP_KEY, un code secret que seul le propriétaire connaît.
   // Les comptes générés par les anciennes versions (adminUsername /
   // adminPasswordHash) sont retirés et les sessions ouvertes invalidées.
   if (db.settings.adminUsername || db.settings.adminPasswordHash) {
@@ -541,14 +553,41 @@ export function createApp({ dataDir, distDir }) {
     res.json({ ok: true, username });
   });
 
-  // Premier démarrage : le propriétaire crée lui-même son compte administrateur.
+  // Premier démarrage : seul le propriétaire peut créer son compte
+  // administrateur, avec le code de configuration ADMIN_SETUP_KEY.
   app.get('/api/admin/setup-status', (req, res) => {
-    res.json({ setupRequired: !db.settings.admin });
+    res.json({
+      setupRequired: !db.settings.admin,
+      setupLocked: !ownerSetupKey(),
+    });
   });
 
   app.post('/api/admin/setup', (req, res) => {
     if (db.settings.admin) {
       return res.status(409).json({ error: 'Un compte administrateur existe déjà. Connectez-vous.' });
+    }
+    const expectedKey = ownerSetupKey();
+    if (!expectedKey) {
+      return res.status(503).json({
+        error:
+          'Création du compte administrateur verrouillée : le propriétaire doit d’abord définir la variable ADMIN_SETUP_KEY dans les réglages de l’application.',
+      });
+    }
+    const ip = req.ip || 'unknown';
+    const now = Date.now();
+    const rec = loginAttempts.get(ip) || { count: 0, first: now };
+    if (now - rec.first > 15 * 60 * 1000) {
+      rec.count = 0;
+      rec.first = now;
+    }
+    if (rec.count >= 8) {
+      return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 15 minutes.' });
+    }
+    const providedKey = String(req.body?.setupKey || '').trim();
+    if (!secretMatches(providedKey, expectedKey)) {
+      rec.count += 1;
+      loginAttempts.set(ip, rec);
+      return res.status(403).json({ error: 'Code de configuration incorrect.' });
     }
     const username = cleanText(req.body?.username, 60);
     const password = String(req.body?.password || '');
@@ -563,6 +602,7 @@ export function createApp({ dataDir, distDir }) {
     if (password.length < 8) {
       return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 8 caractères' });
     }
+    loginAttempts.delete(ip);
     db.settings.admin = {
       username,
       passwordHash: hashPassword(password),

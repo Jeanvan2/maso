@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { Home, CategoryPage, ClassPage, SubjectPage } from './pages/Browse.jsx';
 import PdfPage from './pages/PdfPage.jsx';
 import MyRequests from './pages/MyRequests.jsx';
@@ -47,29 +47,14 @@ function ScrollToTop() {
 
 function Layout({ children }) {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const taps = useRef({ count: 0, last: 0 });
   useEffect(() => setOpen(false), [pathname]);
-
-  // Entrée discrète de l'administrateur : 5 clics rapides sur le logo.
-  const onBrandClick = (e) => {
-    const now = Date.now();
-    if (now - taps.current.last > 1500) taps.current.count = 0;
-    taps.current.last = now;
-    taps.current.count += 1;
-    if (taps.current.count >= 5) {
-      taps.current.count = 0;
-      e.preventDefault();
-      navigate(ADMIN_PATH);
-    }
-  };
 
   return (
     <div className="app-shell">
       <header className="site-header">
         <div className="container header-inner">
-          <Link to="/" className="brand" onClick={onBrandClick}>
+          <Link to="/" className="brand">
             <Logo size={38} />
             <span className="brand-text">
               <strong>MASOANDRO PDF</strong>

@@ -9,10 +9,11 @@ import AdminPdfs from './AdminPdfs.jsx';
 import AdminRequests from './AdminRequests.jsx';
 import AdminSettings from './AdminSettings.jsx';
 
-function AdminSetup({ onLogin }) {
+function AdminSetup({ onLogin, locked }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [setupKey, setSetupKey] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -35,7 +36,7 @@ function AdminSetup({ onLogin }) {
     try {
       const data = await api('/api/admin/setup', {
         method: 'POST',
-        body: { username: username.trim(), password },
+        body: { username: username.trim(), password, setupKey },
       });
       onLogin({ username: data.username });
     } catch (err) {
@@ -44,6 +45,27 @@ function AdminSetup({ onLogin }) {
       setBusy(false);
     }
   };
+
+  if (locked) {
+    return (
+      <div className="admin-login">
+        <div className="login-card">
+          <div className="login-logo">
+            <Logo size={64} />
+          </div>
+          <h1>Création du compte administrateur verrouillée</h1>
+          <p className="muted">
+            Seul le propriétaire peut créer le compte administrateur. Définissez d’abord la variable{' '}
+            <code>ADMIN_SETUP_KEY</code> dans les réglages de l’application (Variables d’environnement), avec un
+            code secret de votre choix, puis rechargez cette page.
+          </p>
+          <Link to="/" className="link">
+            ← Retour à l’application publique
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="admin-login">
@@ -54,6 +76,7 @@ function AdminSetup({ onLogin }) {
         <h1>Créer le compte administrateur</h1>
         <p className="muted">
           Aucun compte administrateur n’existe encore. Choisissez vous-même votre identifiant et votre mot de passe.
+          Saisissez aussi le code de configuration que vous avez défini dans les réglages de l’application.
         </p>
         <form className="form" onSubmit={submit}>
           <label>
@@ -85,6 +108,16 @@ function AdminSetup({ onLogin }) {
               onChange={(e) => setConfirm(e.target.value)}
               autoComplete="new-password"
               minLength={8}
+              required
+            />
+          </label>
+          <label>
+            Code de configuration (ADMIN_SETUP_KEY)
+            <input
+              type="password"
+              value={setupKey}
+              onChange={(e) => setSetupKey(e.target.value)}
+              autoComplete="off"
               required
             />
           </label>
@@ -168,6 +201,7 @@ function AdminLogin({ onLogin }) {
 export default function AdminApp() {
   const [session, setSession] = useState(undefined);
   const [setupRequired, setSetupRequired] = useState(false);
+  const [setupLocked, setSetupLocked] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -175,6 +209,7 @@ export default function AdminApp() {
         const status = await api('/api/admin/setup-status');
         if (status.setupRequired) {
           setSetupRequired(true);
+          setSetupLocked(!!status.setupLocked);
           setSession(null);
           return;
         }
@@ -198,6 +233,7 @@ export default function AdminApp() {
   if (!session && setupRequired) {
     return (
       <AdminSetup
+        locked={setupLocked}
         onLogin={(s) => {
           setSetupRequired(false);
           setSession(s);
