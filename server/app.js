@@ -66,26 +66,21 @@ function verifyToken(token, secret) {
 /* Application                                                         */
 /* ------------------------------------------------------------------ */
 
-export function createApp({ dataDir, distDir, adminUser, adminPassword }) {
+export function createApp({ dataDir, distDir }) {
   const store = createStore(dataDir);
   const { db } = store;
 
-  // Secrets & compte admin initial
   if (!db.settings.sessionSecret) {
     db.settings.sessionSecret = crypto.randomBytes(32).toString('hex');
   }
-  // Aucun mot de passe par défaut codé en dur : ADMIN_PASSWORD (Settings) ou
-  // un secret aléatoire généré au premier démarrage et affiché une seule fois.
-  let generatedAdminPassword = null;
-  if (!db.settings.adminUsername) {
-    db.settings.adminUsername = adminUser || process.env.ADMIN_USERNAME || 'admin';
-    const configured = adminPassword || process.env.ADMIN_PASSWORD;
-    if (configured) {
-      db.settings.adminPasswordHash = hashPassword(configured);
-    } else {
-      generatedAdminPassword = crypto.randomBytes(12).toString('base64url');
-      db.settings.adminPasswordHash = hashPassword(generatedAdminPassword);
-    }
+  // Le compte administrateur n'est jamais créé automatiquement : c'est le
+  // propriétaire qui choisit son identifiant et son mot de passe via /admin.
+  // Les comptes générés par les anciennes versions (adminUsername /
+  // adminPasswordHash) sont retirés et les sessions ouvertes invalidées.
+  if (db.settings.adminUsername || db.settings.adminPasswordHash) {
+    delete db.settings.adminUsername;
+    delete db.settings.adminPasswordHash;
+    db.settings.sessionSecret = crypto.randomBytes(32).toString('hex');
   }
   store.save();
 
@@ -528,11 +523,13 @@ export function createApp({ dataDir, distDir, adminUser, adminPassword }) {
     if (rec.count >= 8) {
       return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 15 minutes.' });
     }
+    const adminAccount = db.settings.admin;
     const username = cleanText(req.body.username, 60);
     const password = String(req.body.password || '');
     const ok =
-      username === db.settings.adminUsername &&
-      verifyPassword(password, db.settings.adminPasswordHash);
+      !!adminAccount &&
+      username === adminAccount.username &&
+      verifyPassword(password, adminAccount.passwordHash);
     if (!ok) {
       rec.count += 1;
       loginAttempts.set(ip, rec);
@@ -544,24 +541,58 @@ export function createApp({ dataDir, distDir, adminUser, adminPassword }) {
     res.json({ ok: true, username });
   });
 
+  // Premier démarrage : le propriétaire crée lui-même son compte administrateur.
+  app.get('/api/admin/setup-status', (req, res) => {
+    res.json({ setupRequired: !db.settings.admin });
+  });
+
+  app.post('/api/admin/setup', (req, res) => {
+    if (db.settings.admin) {
+      return res.status(409).json({ error: 'Un compte administrateur existe déjà. Connectez-vous.' });
+    }
+    const username = cleanText(req.body?.username, 60);
+    const password = String(req.body?.password || '');
+    if (username.length < 3) {
+      return res.status(400).json({ error: 'L’identifiant doit contenir au moins 3 caractères' });
+    }
+    if (!/^[A-Za-z0-9._-]+$/.test(username)) {
+      return res.status(400).json({
+        error: 'L’identifiant ne doit contenir que des lettres, chiffres, points, tirets ou underscores',
+      });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 8 caractères' });
+    }
+    db.settings.admin = {
+      username,
+      passwordHash: hashPassword(password),
+      createdAt: new Date().toISOString(),
+    };
+    store.save();
+    const token = signToken({ role: 'admin', user: username, exp: Date.now() + 7 * 24 * 3600 * 1000 }, secret);
+    adminCookie(req, res, token);
+    return res.status(201).json({ ok: true, username });
+  });
+
   app.post('/api/admin/logout', (req, res) => {
     adminCookie(req, res, '', 0);
     res.json({ ok: true });
   });
 
   app.get('/api/admin/session', requireAdmin, (req, res) => {
-    res.json({ username: db.settings.adminUsername });
+    res.json({ username: db.settings.admin?.username || req.admin.user });
   });
 
   app.post('/api/admin/password', requireAdmin, (req, res) => {
     const { current, next } = req.body || {};
-    if (!verifyPassword(String(current || ''), db.settings.adminPasswordHash)) {
+    const adminAccount = db.settings.admin;
+    if (!adminAccount || !verifyPassword(String(current || ''), adminAccount.passwordHash)) {
       return res.status(400).json({ error: 'Mot de passe actuel incorrect' });
     }
     if (String(next || '').length < 8) {
       return res.status(400).json({ error: 'Le nouveau mot de passe doit contenir au moins 8 caractères' });
     }
-    db.settings.adminPasswordHash = hashPassword(String(next));
+    adminAccount.passwordHash = hashPassword(String(next));
     store.save();
     res.json({ ok: true });
   });
@@ -1065,5 +1096,5 @@ export function createApp({ dataDir, distDir, adminUser, adminPassword }) {
     return res.status(500).json({ error: 'Erreur interne du serveur' });
   });
 
-  return { app, store, generatedAdminPassword };
+  return { app, store };
 }
