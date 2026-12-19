@@ -8,12 +8,7 @@ import { createApp } from '../server/app.js';
 /* Démarre une instance isolée (données temporaires) et retourne des helpers HTTP. */
 async function startApp() {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'masoandro-test-'));
-  const { app } = createApp({
-    dataDir,
-    distDir: null,
-    adminUser: 'admin',
-    adminPassword: 'TestPass123!',
-  });
+  const { app } = createApp({ dataDir, distDir: null });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '0.0.0.0', () => resolve(s));
   });
@@ -34,7 +29,16 @@ async function startApp() {
     return { res, data, status: res.status };
   };
 
+  // Création du compte admin par le propriétaire (comme depuis /admin), puis connexion
+  const setupAdmin = async (username = 'admin', password = 'TestPass123!') => {
+    const r = await req('POST', '/api/admin/setup', { body: { username, password } });
+    assert.equal(r.status, 201);
+    return r;
+  };
+
   const loginAdmin = async () => {
+    const status = await req('GET', '/api/admin/setup-status');
+    if (status.data.setupRequired) await setupAdmin();
     const r = await req('POST', '/api/admin/login', { body: { username: 'admin', password: 'TestPass123!' } });
     assert.equal(r.status, 200);
     const cookies = r.res.headers.getSetCookie();
@@ -48,7 +52,7 @@ async function startApp() {
     fs.rmSync(dataDir, { recursive: true, force: true });
   };
 
-  return { base, req, loginAdmin, close, dataDir };
+  return { base, req, setupAdmin, loginAdmin, close, dataDir };
 }
 
 /* Parcourt la structure publique pour trouver des PDF d'exemple. */
