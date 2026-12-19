@@ -152,7 +152,7 @@ export function seed(store) {
     'Elle est redigee de facon simple, avec des exemples concrets adaptes au niveau de la classe.',
     '',
     'II. Definitions et proprietes',
-    '1. Definition principale : on Rappelle la notion de base et on l'illustre par un exemple chiffre.',
+    "1. Definition principale : on rappelle la notion de base et on l'illustre par un exemple chiffre.",
     '2. Proprietes : elles permettent de resoudre les exercices types des devoirs et des examens.',
     '3. Methodes : chaque methode est suivie d'une application directe pour faciliter la comprehension.',
     '',
