@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Home, CategoryPage, ClassPage, SubjectPage } from './pages/Browse.jsx';
 import PdfPage from './pages/PdfPage.jsx';
 import MyRequests from './pages/MyRequests.jsx';
 import AdminApp from './admin/AdminApp.jsx';
+import { ADMIN_PATH } from './adminPath.js';
 
 export function Logo({ size = 40 }) {
   return (
@@ -46,13 +47,29 @@ function ScrollToTop() {
 
 function Layout({ children }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const taps = useRef({ count: 0, last: 0 });
   useEffect(() => setOpen(false), [pathname]);
+
+  // Entrée discrète de l'administrateur : 5 clics rapides sur le logo.
+  const onBrandClick = (e) => {
+    const now = Date.now();
+    if (now - taps.current.last > 1500) taps.current.count = 0;
+    taps.current.last = now;
+    taps.current.count += 1;
+    if (taps.current.count >= 5) {
+      taps.current.count = 0;
+      e.preventDefault();
+      navigate(ADMIN_PATH);
+    }
+  };
+
   return (
     <div className="app-shell">
       <header className="site-header">
         <div className="container header-inner">
-          <Link to="/" className="brand">
+          <Link to="/" className="brand" onClick={onBrandClick}>
             <Logo size={38} />
             <span className="brand-text">
               <strong>MASOANDRO PDF</strong>
@@ -73,9 +90,6 @@ function Layout({ children }) {
             </Link>
             <Link to="/mes-demandes" className={pathname.startsWith('/mes-demandes') ? 'active' : ''}>
               Mes demandes
-            </Link>
-            <Link to="/admin" className={pathname.startsWith('/admin') ? 'active admin-link' : 'admin-link'}>
-              Espace admin
             </Link>
           </nav>
         </div>
@@ -102,7 +116,8 @@ export default function App() {
     <BrowserRouter>
       <ScrollToTop />
       <Routes>
-        <Route path="/admin/*" element={<AdminApp />} />
+        <Route path="/admin/*" element={<Navigate to="/" replace />} />
+        <Route path={`${ADMIN_PATH}/*`} element={<AdminApp />} />
         <Route
           path="*"
           element={

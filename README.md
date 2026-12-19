@@ -14,7 +14,8 @@ Plateforme de consultation gratuite et de vente de documents scolaires PDF à Ma
   - Matières, dossiers et PDF créés librement par l'administrateur.
 - **Téléchargement payant Mobile Money** : le demandeur envoie son nom, le numéro utilisé, la référence de transaction et une capture du reçu. Bénéficiaire affiché : **Jean Van Albertino** — `0374048190` / `0349555558`.
 - **Approbation obligatoire de l'administrateur** : statut `PAIEMENT EN ATTENTE DE VALIDATION`, puis `APPROUVÉ` (jeton individuel lié à l'appareil, valable uniquement pour le PDF approuvé) ou `PAIEMENT REFUSÉ`.
-- **Espace administrateur séparé** (`/admin`), protégé par identifiant et mot de passe : catalogue, PDF (ajout/remplacement/couverture/prix/gratuit/activé), demandes de téléchargement, statistiques (nombre de PDF, demandes en attente, téléchargements approuvés, refus, chiffre d'affaires déclaré), changement de mot de passe.
+- **Site public uniquement visible par les visiteurs** : aucune trace ni formulaire de l'espace administrateur dans l'interface publique ; `/admin` redirige vers l'accueil.
+- **Espace administrateur discret** (chemin secret `/masoandro-admin-4k7p`, non lié sur le site public ; accessible aussi par 5 clics rapides sur le logo), protégé par identifiant et mot de passe : catalogue, PDF (ajout/remplacement/couverture/prix/gratuit/activé), demandes de téléchargement, statistiques (nombre de PDF, demandes en attente, téléchargements approuvés, refus, chiffre d'affaires déclaré), changement de mot de passe.
 - **PWA** : manifest, service worker, icônes, mode plein écran.
 
 ## Stack
@@ -40,8 +41,8 @@ npm run dev          # http://localhost:5173
 
 ## Accès administrateur
 
-- URL : `/admin`
-- **Aucun compte n'est créé automatiquement** : lors de la première visite, le propriétaire crée lui-même son compte (identifiant et mot de passe de son choix, 8 caractères minimum). La création n'est possible qu'une seule fois ; ensuite `/admin` demande la connexion.
+- URL discrète : `/masoandro-admin-4k7p` (ou 5 clics rapides sur le logo du site). Le chemin `/admin` redirige vers l'accueil public : aucun formulaire de connexion n'est affiché aux visiteurs.
+- **Aucun compte n'est créé automatiquement** : lors de la première visite sur le chemin secret, le propriétaire crée lui-même son compte (identifiant et mot de passe de son choix, 8 caractères minimum). La création n'est possible qu'une seule fois ; ensuite le chemin secret demande la connexion.
 - Le mot de passe peut être changé à tout moment dans **Admin → Paramètres**.
 
 Le mot de passe est stocké haché (scrypt + sel). La session admin utilise un cookie `HttpOnly` signé (HMAC).

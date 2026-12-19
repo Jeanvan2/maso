@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { adminUrl } from '../adminPath.js';
 import { api, formatAr, formatDate } from '../api.js';
 
 const STATUS_LABEL = {
@@ -40,9 +41,9 @@ export default function AdminOverview() {
 
   const cards = [
     { label: 'PDF au total', value: stats.totalPdfs, note: `${stats.freePdfs} gratuits · ${stats.paidPdfs} payants`, tone: 'blue' },
-    { label: 'Demandes en attente', value: stats.pendingRequests, note: 'à valider', tone: 'gold', link: '/admin/demandes' },
-    { label: 'Téléchargements approuvés', value: stats.approvedRequests, note: `${stats.downloads} téléchargement(s) effectué(s)`, tone: 'green', link: '/admin/demandes' },
-    { label: 'Paiements refusés', value: stats.rejectedRequests, note: 'demandes rejetées', tone: 'red', link: '/admin/demandes' },
+    { label: 'Demandes en attente', value: stats.pendingRequests, note: 'à valider', tone: 'gold', link: adminUrl('demandes') },
+    { label: 'Téléchargements approuvés', value: stats.approvedRequests, note: `${stats.downloads} téléchargement(s) effectué(s)`, tone: 'green', link: adminUrl('demandes') },
+    { label: 'Paiements refusés', value: stats.rejectedRequests, note: 'demandes rejetées', tone: 'red', link: adminUrl('demandes') },
     { label: 'Chiffre d’affaires déclaré', value: formatAr(stats.revenue), note: 'somme des demandes approuvées', tone: 'navy' },
     { label: 'Téléchargement désactivé', value: stats.downloadDisabled, note: 'documents non téléchargeables', tone: 'grey' },
   ];
@@ -73,7 +74,7 @@ export default function AdminOverview() {
         <section className="card">
           <div className="card-head-row">
             <h2>Dernières demandes de téléchargement</h2>
-            <Link className="btn primary small" to="/admin/demandes">
+            <Link className="btn primary small" to={adminUrl('demandes')}>
               Tout gérer
             </Link>
           </div>

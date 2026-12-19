@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import { api } from '../api.js';
 import { Logo } from '../App.jsx';
+import { ADMIN_PATH, adminUrl } from '../adminPath.js';
 import AdminOverview from './AdminOverview.jsx';
 import AdminCatalog from './AdminCatalog.jsx';
 import AdminPdfs from './AdminPdfs.jsx';
@@ -222,7 +223,7 @@ export default function AdminApp() {
     <div className="admin-shell">
       <header className="admin-header">
         <div className="container header-inner">
-          <Link to="/admin" className="brand">
+          <Link to={ADMIN_PATH} className="brand">
             <Logo size={38} />
             <span className="brand-text">
               <strong>MASOANDRO PDF</strong>
@@ -241,15 +242,15 @@ export default function AdminApp() {
         </div>
         <nav className="admin-nav">
           <div className="container admin-nav-inner">
-            <NavLink to="/admin" end>
+            <NavLink to={ADMIN_PATH} end>
               Aperçu
             </NavLink>
-            <NavLink to="/admin/demandes">
+            <NavLink to={adminUrl('demandes')}>
               Demandes de téléchargement <span className="nav-pulse">!</span>
             </NavLink>
-            <NavLink to="/admin/documents">Documents PDF</NavLink>
-            <NavLink to="/admin/catalogue">Classes & matières</NavLink>
-            <NavLink to="/admin/parametres">Paramètres</NavLink>
+            <NavLink to={adminUrl('documents')}>Documents PDF</NavLink>
+            <NavLink to={adminUrl('catalogue')}>Classes & matières</NavLink>
+            <NavLink to={adminUrl('parametres')}>Paramètres</NavLink>
           </div>
         </nav>
       </header>
