@@ -459,7 +459,6 @@ export function createApp({ dataDir, distDir, adminUser, adminPassword }) {
       };
       db.requests.push(request);
       store.save();
-      store.set && store.set(request.id);
       return res.status(201).json({ request: publicRequest(request) });
     }
   );
