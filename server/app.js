@@ -1065,5 +1065,5 @@ export function createApp({ dataDir, distDir, adminUser, adminPassword }) {
     return res.status(500).json({ error: 'Erreur interne du serveur' });
   });
 
-  return { app, store };
+  return { app, store, generatedAdminPassword };
 }

@@ -10,7 +10,17 @@ const distDir = path.join(root, 'dist');
 const port = Number(process.env.PORT) || 3000;
 const host = '0.0.0.0';
 
-const { app } = createApp({ dataDir, distDir });
+const { app, generatedAdminPassword } = createApp({ dataDir, distDir });
+
+if (generatedAdminPassword) {
+  console.log('====================================================================');
+  console.log('Compte administrateur initial (affiché une seule fois au 1er démarrage)');
+  console.log(`  Identifiant : ${process.env.ADMIN_USERNAME || 'admin'}`);
+  console.log(`  Mot de passe : ${generatedAdminPassword}`);
+  console.log('Définissez ADMIN_PASSWORD dans Settings pour choisir ce mot de passe,');
+  console.log('ou changez-le dans Admin > Paramètres après la première connexion.');
+  console.log('====================================================================');
+}
 
 app.listen(port, host, () => {
   console.log(`MASOANDRO PDF en écoute sur http://${host}:${port}`);
