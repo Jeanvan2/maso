@@ -74,11 +74,18 @@ export function createApp({ dataDir, distDir, adminUser, adminPassword }) {
   if (!db.settings.sessionSecret) {
     db.settings.sessionSecret = crypto.randomBytes(32).toString('hex');
   }
+  // Aucun mot de passe par défaut codé en dur : ADMIN_PASSWORD (Settings) ou
+  // un secret aléatoire généré au premier démarrage et affiché une seule fois.
+  let generatedAdminPassword = null;
   if (!db.settings.adminUsername) {
     db.settings.adminUsername = adminUser || process.env.ADMIN_USERNAME || 'admin';
-    db.settings.adminPasswordHash = hashPassword(
-      adminPassword || process.env.ADMIN_PASSWORD || 'Masoandro@2025'
-    );
+    const configured = adminPassword || process.env.ADMIN_PASSWORD;
+    if (configured) {
+      db.settings.adminPasswordHash = hashPassword(configured);
+    } else {
+      generatedAdminPassword = crypto.randomBytes(12).toString('base64url');
+      db.settings.adminPasswordHash = hashPassword(generatedAdminPassword);
+    }
   }
   store.save();
 
